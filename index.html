@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Nata & Javi · 5 de diciembre</title>
   <meta name="description" content="¡Nos casamos! Nata & Javi, 5 de diciembre de 2026." />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="referrer" content="no-referrer" />
   <meta property="og:title" content="Nata & Javi · Save the date" />
   <meta property="og:description" content="5 de diciembre de 2026. ¡Te esperamos!" />
   <meta name="theme-color" content="#fbf8f6" />
@@ -12,9 +14,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script defer src="script.js?v=11"></script>
+  <script defer src="script.js?v=12"></script>
 </head>
 <body class="is-locked">
 
@@ -114,6 +116,8 @@
     </button>
   </div>
   <form class="unlock" id="unlock" autocomplete="off">
+    <button class="btn primary" type="button" id="albumEntry">📷 Sube tus fotos</button>
+    <p id="albumHelp" hidden>Abre el enlace privado del álbum que comparten Nata y Javi. Entra directo desde tu teléfono.</p>
     <label for="pw">Escribe la clave de tu invitación</label>
     <div class="unlock-row">
       <input id="pw" type="password" placeholder="Clave" autocapitalize="off" spellcheck="false" required>
@@ -131,6 +135,7 @@
   <a href="#coordenadas">Coordenadas</a>
   <a href="#programa">Programa</a>
   <a href="#juego">Juego</a>
+  <a href="#fotos">Fotos</a>
   <a href="#rsvp" class="nav-cta">Confirmar</a>
   <a href="#regalos">Regalos</a>
 </nav>
@@ -160,6 +165,7 @@
     <p class="countdown-note" id="countdownNote">para el bailoteo 💃🕺</p>
 
     <div class="hero-actions">
+      <a class="btn primary photo-cta" href="#fotos">📷 Sube tus fotos</a>
       <a class="btn primary" href="#rsvp">Confirmar asistencia</a>
       <a class="btn" href="#coordenadas">¿Dónde y cuándo?</a>
     </div>
@@ -327,6 +333,72 @@
     </div>
     <div class="memory" id="memory" aria-label="Juego de memoria"></div>
     <p class="game-win" id="gameWin" hidden></p>
+  </section>
+
+  <!-- ================= FOTOS DE LA FIESTA ================= -->
+  <section class="section photo-section" id="fotos">
+    <div class="heading">
+      <p class="caps">La misión de la noche</p>
+      <h2>Sube tus fotos 📷</h2>
+      <p class="lead">Sin cuenta y sin descargar nada. Queremos ver la fiesta desde tus ojos.</p>
+    </div>
+
+    <div class="missions" aria-label="Misiones de fotos">
+      <article><span>😜</span><b>La mejor cara en la pista</b></article>
+      <article><span>👀</span><b>Un momento que los novios no vieron</b></article>
+      <article><span>🥹</span><b>La foto más tierna</b></article>
+    </div>
+
+    <form class="photo-upload" id="photoUpload" novalidate>
+      <label class="upload-pick" for="photoFile">
+        <span class="upload-icon">📷</span>
+        <strong>Elige una foto</strong>
+        <small>Desde tu cámara o galería</small>
+      </label>
+      <input id="photoFile" name="photo" type="file" accept="image/*" required>
+      <div class="photo-fields">
+        <label>¿Para qué misión es?
+          <select id="photoMission" required>
+            <option value="La mejor cara en la pista">😜 La mejor cara en la pista</option>
+            <option value="Un momento que los novios no vieron">👀 Un momento que los novios no vieron</option>
+            <option value="La foto más tierna">🥹 La foto más tierna</option>
+          </select>
+        </label>
+        <label>Tu equipo <small>(opcional)</small>
+          <input id="photoTeam" type="text" maxlength="60" placeholder="Ej: Mesa de los primos">
+        </label>
+      </div>
+      <button class="btn primary big" id="photoSend" type="submit">Subir a la galería</button>
+      <p class="form-note" id="photoStatus" aria-live="polite">Las fotos se comparten con los invitados. Puedes votar una vez por foto en este navegador. Otro dispositivo o borrar sus datos permite votar de nuevo.</p>
+    </form>
+
+    <div class="gallery-heading">
+      <div>
+        <p class="caps">Álbum de la noche</p>
+        <h3>Lo que está pasando ahora</h3>
+      </div>
+      <button class="link-btn" id="galleryRefresh" type="button">Actualizar</button>
+    </div>
+    <div class="guest-gallery" id="guestGallery" aria-live="polite">
+      <p class="gallery-empty">Todavía no hay fotos. ¡Sé quien inaugura el álbum!</p>
+    </div>
+
+    <section class="podium" id="podium" hidden aria-live="polite">
+      <p class="caps">Votación cerrada</p>
+      <h3>Las favoritas de la noche</h3>
+      <ol id="podiumList"></ol>
+    </section>
+
+    <form class="dedication" id="dedicationForm" novalidate>
+      <div>
+        <p class="caps">Solo para Nata y Javi</p>
+        <h3>Déjales una dedicatoria privada 💌</h3>
+      </div>
+      <label class="sr-only" for="dedicationText">Tu dedicatoria</label>
+      <textarea id="dedicationText" rows="3" maxlength="800" placeholder="Algo que quieran leer mañana, con calma…"></textarea>
+      <button class="btn" type="submit">Guardar dedicatoria</button>
+      <p class="form-note" id="dedicationStatus" aria-live="polite">No aparece en la galería.</p>
+    </form>
   </section>
 
   <!-- ================= RSVP ================= -->

@@ -15,6 +15,9 @@ const CONFIG = {
 
   // URL de la "Aplicación web" de Google Apps Script (ver apps-script.gs). Vacío = no guarda.
   sheetUrl: "https://script.google.com/macros/s/AKfycbxR1iTua8_md_1aJ_p7srTV4ks0eVCy3hmh6ipl9q7EkeqisvcCmL9k3ZhiPQnFJvk-Ww/exec",
+  // La galería usa la misma aplicación; las fotos se guardan en Drive, nunca en localStorage.
+  photoApi: "https://script.google.com/macros/s/AKfycbxR1iTua8_md_1aJ_p7srTV4ks0eVCy3hmh6ipl9q7EkeqisvcCmL9k3ZhiPQnFJvk-Ww/exec",
+  // Barrera de acceso para el API de fotos. No pide clave al invitado y no vuelve públicos los archivos de Drive.
 
   // Datos de transferencia: van cifrados (private/bank.json → img/bank.bin, ver encrypt.py)
 
@@ -160,6 +163,10 @@ async function unlock(pw) {
 
 /* ---------- intro: el sobre ---------- */
 function setupIntro() {
+  $("#albumEntry").addEventListener("click", () => {
+    if (albumPass) { location.hash = "fotos"; location.reload(); }
+    else $("#albumHelp").hidden = false;
+  });
   const intro = $("#intro"), form = $("#unlock"), input = $("#pw"), msg = $("#unlockMsg"), hint = $("#introHint");
   let stop = fallingPetals($(".intro-petals"), 14);
   let unlocked = false, contentReady = false;
@@ -187,6 +194,8 @@ function setupIntro() {
       hero.onload = () => hero.classList.add("loaded");
       hero.src = photo(HERO);
       setupPolaroids(); setupMemory(); renderBank();
+      if (albumPass) setupPhotoBooth();
+      else $("#fotos").textContent = "Abre el enlace privado del álbum que comparten los novios.";
     }
   };
 
@@ -467,6 +476,278 @@ function setupMemory() {
   start();
 }
 
+/* ---------- fotos de los invitados ---------- */
+const guestFragment = /^#album=([a-f0-9-]{72})$/i.exec(location.hash);
+const albumPass = guestFragment ? guestFragment[1] : sessionStorage.getItem("nj-album") || "";
+if (guestFragment) {
+  sessionStorage.setItem("nj-album", albumPass);
+  history.replaceState(null, "", location.pathname + location.search + "#fotos");
+}
+
+async function guestPost(data, keepalive = false) {
+  if (!CONFIG.photoApi) return Promise.reject(new Error("No hay conexión para las fotos."));
+  const reply = await fetch(CONFIG.photoApi, {
+    method: "POST", credentials: "omit", keepalive, referrerPolicy: "no-referrer",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({...data, key: albumPass}),
+  });
+  if (!reply.ok || (await reply.text()).trim() !== "ok") throw new Error("No se confirmó el guardado. Vuelve a intentarlo.");
+}
+
+function guestToken() {
+  let token = store.get("nj-photo-token");
+  if (token) return token;
+  const numbers = new Uint32Array(4);
+  crypto.getRandomValues(numbers);
+  token = Array.from(numbers).map(n => n.toString(36)).join("");
+  store.set("nj-photo-token", token);
+  return token;
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function resizePhoto(file) {
+  if (/heic|heif/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) {
+    throw new Error("Esta foto está en HEIC. En iPhone compártela como «Más compatible» o toma una captura y vuelve a subirla.");
+  }
+  if (!file.type.startsWith("image/")) throw new Error("Elige una foto.");
+  const sourceUrl = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = sourceUrl;
+    });
+    const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
+    const scale = Math.min(1, 1280 / longestSide);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .84));
+    if (!blob) throw new Error("No se pudo preparar la foto.");
+    if (blob.size > 480000) throw new Error("La foto quedó muy pesada. Prueba una captura.");
+    const thumbnail = document.createElement("canvas");
+    const thumbnailScale = Math.min(1, 240 / longestSide);
+    thumbnail.width = Math.max(1, Math.round(image.naturalWidth * thumbnailScale));
+    thumbnail.height = Math.max(1, Math.round(image.naturalHeight * thumbnailScale));
+    thumbnail.getContext("2d").drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+    const thumbnailBlob = await new Promise(resolve => thumbnail.toBlob(resolve, "image/jpeg", .64));
+    if (!thumbnailBlob || thumbnailBlob.size > 33000) throw new Error("No se pudo preparar la miniatura.");
+    return { dataUrl: await readAsDataUrl(blob), thumbnail: await readAsDataUrl(thumbnailBlob), mime: "image/jpeg" };
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
+function guestJsonp(parameters) {
+  return new Promise((resolve, reject) => {
+    const callback = "njGallery" + Date.now() + Math.floor(Math.random() * 10000);
+    const script = document.createElement("script");
+    const finish = (value, error) => {
+      clearTimeout(timer);
+      delete window[callback];
+      script.remove();
+      error ? reject(error) : resolve(value);
+    };
+    const timer = setTimeout(() => finish(null, new Error("Tiempo de espera agotado.")), 12000);
+    window[callback] = data => data.error ? finish(null, new Error(data.error)) : finish(data);
+    script.onerror = () => finish(null, new Error("No se pudo cargar la galería."));
+    const query = new URLSearchParams(parameters);
+    query.set("callback", callback);
+    query.set("key", albumPass);
+    query.set("_", Date.now());
+    script.src = CONFIG.photoApi + "?" + query.toString();
+    document.head.appendChild(script);
+  });
+}
+
+function fetchGallery() {
+  return guestJsonp({ action: "gallery" });
+}
+
+function votedPhotos() {
+  try { return new Set(JSON.parse(store.get("nj-photo-votes") || "[]")); }
+  catch { return new Set(); }
+}
+
+function saveVotedPhotos(ids) {
+  store.set("nj-photo-votes", JSON.stringify([...ids].slice(-300)));
+}
+
+function buildGalleryCard(item, voted, refresh) {
+  const card = document.createElement("article");
+  card.className = "guest-photo";
+  const image = document.createElement("img");
+  image.src = item.thumbnail;
+  image.alt = "Foto de invitados: " + item.mission;
+  image.loading = "lazy";
+  image.referrerPolicy = "no-referrer";
+  image.addEventListener("click", async () => {
+    toast("Abriendo foto…");
+    try {
+      const full = await guestJsonp({ action: "photo", id: item.id });
+      if (!full || !full.dataUrl) throw new Error("No disponible.");
+      openLightbox(full.dataUrl);
+    } catch {
+      toast("No se pudo abrir esta foto.");
+    }
+  });
+  card.appendChild(image);
+
+  const meta = document.createElement("div");
+  meta.className = "photo-meta";
+  const label = document.createElement("small");
+  label.textContent = item.mission;
+  const vote = document.createElement("button");
+  vote.type = "button";
+  vote.className = "vote-btn";
+  vote.textContent = item.votes !== undefined ? item.votes + " votos" : voted.has(item.id) ? "✓ Votaste" : "♡ Votar";
+  vote.disabled = item.votes !== undefined || voted.has(item.id);
+  vote.addEventListener("click", () => {
+    vote.disabled = true;
+    vote.textContent = "✓ Voto enviado";
+    voted.add(item.id);
+    saveVotedPhotos(voted);
+    guestPost({ tipo: "voto", fotoId: item.id, token: guestToken() })
+      .then(() => {
+        toast("¡Voto guardado!");
+        setTimeout(refresh, 900);
+      })
+      .catch(() => {
+        voted.delete(item.id);
+        saveVotedPhotos(voted);
+        vote.disabled = false;
+        vote.textContent = "♡ " + Number(item.votes || 0);
+        toast("No pudimos guardar tu voto. Intenta otra vez.");
+      });
+  });
+  meta.append(label, vote);
+  card.appendChild(meta);
+  return card;
+}
+
+function setupPhotoBooth() {
+  if (setupPhotoBooth.started) return;
+  setupPhotoBooth.started = true;
+  const form = $("#photoUpload");
+  const fileInput = $("#photoFile");
+  const pick = $(".upload-pick", form);
+  const status = $("#photoStatus");
+  const gallery = $("#guestGallery");
+  const podium = $("#podium");
+  const podiumList = $("#podiumList");
+  const voted = votedPhotos();
+
+  const refresh = async () => {
+    try {
+      const data = await fetchGallery();
+      const photos = Array.isArray(data.photos) ? data.photos : [];
+      gallery.innerHTML = "";
+      if (!photos.length) {
+        const empty = document.createElement("p");
+        empty.className = "gallery-empty";
+        empty.textContent = "Todavía no hay fotos. ¡Sé quien inaugura el álbum!";
+        gallery.appendChild(empty);
+      } else {
+        photos.forEach(item => gallery.appendChild(buildGalleryCard(item, voted, refresh)));
+      }
+      podium.hidden = !data.reveal;
+      podiumList.innerHTML = "";
+      if (data.reveal) {
+        (data.top || []).slice(0, 3).forEach((item, index) => {
+          const row = document.createElement("li");
+          const place = document.createElement("b");
+          place.textContent = ["🥇", "🥈", "🥉"][index];
+          const mission = document.createElement("span");
+          mission.textContent = item.mission;
+          const votes = document.createElement("span");
+          votes.textContent = Number(item.votes || 0) + " votos";
+          const preview = document.createElement("img");
+          preview.src = item.thumbnail;
+          preview.alt = "Foto ganadora";
+          preview.width = 60;
+          row.append(place, preview, mission, votes);
+          podiumList.appendChild(row);
+        });
+      }
+    } catch {
+      gallery.innerHTML = "";
+      const empty = document.createElement("p");
+      empty.className = "gallery-empty";
+      empty.textContent = "La galería se está preparando. Actualiza en un momento.";
+      gallery.appendChild(empty);
+    }
+  };
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (file) {
+      $("strong", pick).textContent = "Foto elegida";
+      $("small", pick).textContent = file.name.length > 48 ? "Lista para subir" : file.name;
+    }
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) { toast("Elige una foto primero 📷"); return; }
+    const send = $("#photoSend");
+    send.disabled = true;
+    status.textContent = "Preparando tu foto…";
+    try {
+      const prepared = await resizePhoto(file);
+      status.textContent = "Subiendo a la galería…";
+      await guestPost({
+        tipo: "foto",
+        dataUrl: prepared.dataUrl,
+        thumbnail: prepared.thumbnail,
+        mime: prepared.mime,
+        mission: $("#photoMission").value,
+        equipo: $("#photoTeam").value.trim(),
+        token: guestToken(),
+      });
+      form.reset();
+      $("strong", pick).textContent = "Elige una foto";
+      $("small", pick).textContent = "Desde tu cámara o galería";
+      status.textContent = "¡Listo! Aparecerá en la galería enseguida.";
+      party({ particleCount: 90, spread: 90, origin: { y: .72 } });
+      setTimeout(refresh, 1000);
+    } catch (error) {
+      status.textContent = error && error.message ? error.message : "No se pudo subir. Intenta otra vez.";
+    } finally {
+      send.disabled = false;
+    }
+  });
+
+  $("#galleryRefresh").addEventListener("click", refresh);
+  $("#dedicationForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const text = $("#dedicationText").value.trim();
+    const note = $("#dedicationStatus");
+    if (!text) { toast("Escribe tu dedicatoria primero 💌"); return; }
+    note.textContent = "Guardando solo para los novios…";
+    try {
+      await guestPost({ tipo: "dedicatoria", texto: text, token: guestToken() }, true);
+      $("#dedicationText").value = "";
+      note.textContent = "Guardada. La leerán Nata y Javi 💜";
+    } catch {
+      note.textContent = "No se pudo guardar. Intenta otra vez.";
+    }
+  });
+
+  refresh();
+  setInterval(refresh, 30000);
+}
+
 /* ---------- RSVP ---------- */
 function setupRsvp() {
   const form = $("#rsvpForm");
@@ -585,6 +866,13 @@ function setupClickPetals() {
 
 document.addEventListener("DOMContentLoaded", () => {
   setupIntro();
+  if (albumPass && location.hash === "#fotos") {
+    document.body.classList.add("album-only");
+    document.body.classList.remove("is-locked");
+    setupPhotoBooth();
+    setupLightbox();
+    return;
+  }
   setupCountdown();
   setupAmp();
   setupNav();

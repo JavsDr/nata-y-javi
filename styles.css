@@ -28,6 +28,7 @@ body {
   overflow-x: hidden;
 }
 body.is-locked { overflow: hidden; }
+body.album-only > :is(#intro,nav,footer), body.album-only main > :not(#fotos) { display:none !important; }
 img { max-width: 100%; display: block; }
 button { font: inherit; cursor: pointer; }
 
@@ -344,6 +345,95 @@ body.ready .names .n2 { animation: rise 1s .6s forwards; }
 .mcard:hover .mf { border-color: var(--lilac-2); }
 .game-win { text-align: center; font-family: var(--serif); font-size: 1.5rem; color: var(--ink); margin: 22px auto 0; max-width: 560px; }
 
+/* ======================= FOTOS DE LA FIESTA ======================= */
+.photo-section {
+  background:
+    radial-gradient(circle at 8% 5%, rgba(216,184,232,.42), transparent 30%),
+    radial-gradient(circle at 95% 78%, rgba(143,160,122,.18), transparent 28%),
+    var(--paper);
+}
+.photo-cta { background: var(--plum) !important; border-color: var(--plum) !important; }
+.missions {
+  max-width: 940px; margin: 0 auto 24px; display: grid;
+  grid-template-columns: repeat(3, 1fr); gap: 12px;
+}
+.missions article {
+  background: rgba(255,255,255,.88); border: 1px dashed var(--lilac);
+  border-radius: 18px; padding: 14px; text-align: center; display: flex;
+  align-items: center; justify-content: center; gap: 8px; color: var(--ink);
+}
+.missions span { font-size: 1.4rem; }
+.missions b { font-family: var(--serif); font-size: 1.12rem; font-weight: 600; line-height: 1.1; }
+.photo-upload, .dedication {
+  max-width: 720px; margin: 0 auto; padding: clamp(20px, 5vw, 34px);
+  background: #fff; border: 1px solid var(--lilac-3); border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+.photo-upload { display: grid; gap: 16px; }
+.upload-pick {
+  min-height: 156px; border: 2px dashed var(--lilac); border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; color: var(--ink); cursor: pointer; background: var(--paper-2);
+  transition: transform .2s, background .2s;
+}
+.upload-pick:hover { transform: translateY(-2px); background: #fff; }
+.upload-pick strong { font-family: var(--serif); font-size: 1.65rem; font-weight: 600; }
+.upload-pick small { color: var(--ink-soft); font-size: .86rem; }
+.upload-icon { font-size: 2rem; }
+#photoFile { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.photo-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.photo-fields label { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; color: var(--ink); }
+.photo-fields select, .photo-fields input, .dedication textarea {
+  font: inherit; font-weight: 300; color: var(--text); border: 1px solid #e4d7ea;
+  background: #fdfbfd; border-radius: 12px; padding: 11px 14px; outline: none;
+}
+.photo-fields select:focus, .photo-fields input:focus, .dedication textarea:focus {
+  border-color: var(--lilac); box-shadow: 0 0 0 4px var(--lilac-3);
+}
+.gallery-heading {
+  max-width: 1080px; margin: 58px auto 18px; display: flex; align-items: end;
+  justify-content: space-between; gap: 16px;
+}
+.gallery-heading h3, .podium h3, .dedication h3 {
+  font-family: var(--serif); font-weight: 500; color: var(--ink);
+  font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1; margin: 7px 0 0;
+}
+.guest-gallery {
+  max-width: 1080px; margin: 0 auto; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px;
+}
+.gallery-empty {
+  grid-column: 1 / -1; text-align: center; padding: 34px 18px; margin: 0;
+  border: 1px dashed var(--lilac-2); border-radius: 18px; color: var(--ink-soft);
+}
+.guest-photo {
+  overflow: hidden; background: #fff; border: 1px solid var(--lilac-3);
+  border-radius: 16px; box-shadow: 0 12px 26px -20px rgba(80,50,100,.8);
+}
+.guest-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--paper-2); cursor: zoom-in; }
+.photo-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 9px; }
+.photo-meta small { color: var(--ink-soft); line-height: 1.15; font-size: .7rem; }
+.vote-btn {
+  border: 1px solid var(--lilac-2); background: var(--paper); color: var(--plum);
+  border-radius: 999px; padding: 5px 8px; white-space: nowrap; font-size: .76rem;
+}
+.vote-btn[disabled] { opacity: .72; cursor: default; }
+.podium {
+  max-width: 760px; margin: 46px auto 0; text-align: center; border-radius: 24px;
+  padding: 28px; background: linear-gradient(140deg, #f4e7f8, #fff, #edf1e6);
+  border: 1px solid var(--lilac-2);
+}
+.podium ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0; margin: 24px 0 0; list-style: none; }
+.podium li { background: rgba(255,255,255,.8); border-radius: 16px; padding: 12px 8px; color: var(--ink); }
+.podium li b { display: block; font-family: var(--serif); font-size: 1.4rem; }
+.podium li span { display: block; color: var(--ink-soft); font-size: .75rem; }
+.dedication {
+  margin-top: 52px; display: grid; grid-template-columns: 1fr auto; gap: 15px;
+  align-items: end;
+}
+.dedication > div, .dedication textarea, .dedication .form-note { grid-column: 1 / -1; }
+.dedication .form-note { margin: -8px 0 0; text-align: left; }
+
 /* ======================= RSVP ======================= */
 .rsvp {
   max-width: 560px; margin: 0 auto; background: #fff; border-radius: 24px; padding: clamp(20px, 5vw, 36px);
@@ -468,6 +558,14 @@ body.ready .names .n2 { animation: rise 1s .6s forwards; }
   .tl-dot { width: 44px; height: 44px; }
   .row { grid-template-columns: 1fr 1fr; }
   .card.flip { height: 190px; }
+  .missions { grid-template-columns: 1fr; }
+  .photo-fields { grid-template-columns: 1fr; }
+  .guest-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .gallery-heading { margin-top: 42px; }
+  .podium ol { gap: 7px; }
+  .podium li { padding: 10px 4px; }
+  .dedication { grid-template-columns: 1fr; }
+  .dedication .btn { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
